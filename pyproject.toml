@@ -1,0 +1,20 @@
+[project]
+name = "finance-tracker"
+version = "0.1.0"
+description = "Personal, local-first finance tracker"
+requires-python = ">=3.11"
+dependencies = ["pandas", "pypdf", "cryptography", "pygrok", "fastapi", "uvicorn", "jinja2", "python-multipart"]
+
+[project.optional-dependencies]
+dev = ["pytest", "reportlab", "httpx"]
+
+[tool.setuptools.packages.find]
+include = ["tracker*"]
+
+[tool.setuptools.package-data]
+tracker = ["web/templates/*.html", "web/static/*", "web/static/fonts/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore::SyntaxWarning"]

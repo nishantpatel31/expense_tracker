@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Import statement{% endblock %}
+{% block content %}
+
+{% set steps = ["1. Upload file", "2. Preview and check", "3. Summary"] %}
+<div class="flex items-center justify-between gap-4 flex-wrap">
+  <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Import statement</h1>
+  <ol class="inline-flex items-center gap-2 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-1" aria-label="Import steps">
+    {% for label in steps %}
+    <li {% if loop.index == step %}aria-current="step"{% endif %}
+        class="px-3 py-1.5 rounded-sm font-label text-label-sm {% if loop.index == step %}bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container{% else %}text-light-on-surface-variant dark:text-dark-on-surface-variant{% endif %}">{{ label }}</li>
+    {% endfor %}
+  </ol>
+</div>
+
+{% if error %}{{ ui.banner("error", error) }}{% endif %}
+{% if notice %}{{ ui.banner("success", notice) }}{% endif %}
+
+{# ============================== STEP 1: upload ============================== #}
+{% if step == 1 %}
+<section class="{{ ui.card }} p-6 flex flex-col gap-5">
+  {% if not accounts %}
+    <div class="flex flex-col items-start gap-3">
+      <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Add an account first</p>
+      <p class="{{ ui.hint }}">An import goes into an account, and the account needs a statement format (Kotak, RBL or Bank of Baroda).</p>
+      <a href="/accounts" class="{{ ui.btn_primary }}">Go to Accounts</a>
+    </div>
+  {% else %}
+  <form method="post" action="/import/preview" enctype="multipart/form-data" class="flex flex-col gap-5">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="flex flex-col gap-1.5">
+        <label for="import-account" class="{{ ui.label }}">Account</label>
+        <select id="import-account" name="account_id" class="{{ ui.input }}" required>
+          {% for a in accounts %}
+          <option value="{{ a.id }}" data-password="{{ 1 if a.password_protected else 0 }}">
+            {{ a.name }} · Balance {{ a.closing_balance_paise|inr if a.closing_balance_paise is not none else "not set" }} · Last imported {{ a.last_txn_date|dmy }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="pdf-password" class="{{ ui.label }}">Statement password (optional)</label>
+        <input id="pdf-password" name="password" type="password" autocomplete="off" placeholder="Enter the PDF password if the file is protected" class="{{ ui.input }}">
+        <span id="password-note" class="{{ ui.hint }}">Not stored. Used only to open this file.</span>
+      </div>
+    </div>
+
+    <div id="dropzone" class="rounded-md border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-10 text-center flex flex-col items-center gap-3">
+      <span class="text-light-primary dark:text-dark-primary">{{ ui.icon("upload_file", 32) }}</span>
+      <div>
+        <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Drop your bank or credit card statement here</p>
+        <p class="{{ ui.hint }}">PDF or CSV, up to 25 MB. Read on this computer and deleted straight after.</p>
+      </div>
+      <input id="statement-file" name="file" type="file" accept=".pdf,.csv" required class="font-body text-body-sm">
+      <p id="file-name" hidden class="font-label text-label-lg text-light-primary dark:text-dark-primary"></p>
+    </div>
+
+    <div class="flex justify-end">
+      <button type="submit" class="{{ ui.btn_primary }}">Preview import</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+
+{# ============================== STEP 2: preview ============================== #}
+{% elif step == 2 %}
+{% set blocking = preview.issues|length > 0 %}
+<section class="{{ ui.card }} p-6 flex flex-col gap-5">
+  <div class="flex items-center justify-between gap-4 flex-wrap">
+    <div>
+      <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Preview: <span class="font-mono text-mono-sm">{{ file_name }}</span></h2>
+      <p class="{{ ui.hint }}">Into {{ account.name }}. Nothing has been saved yet. Review the counts and the balance check before confirming.</p>
+    </div>
+    <div class="flex items-center gap-3">
+      {{ ui.chip(preview.new_rows|length ~ " new rows", "income" if preview.new_rows else "neutral") }}
+      {{ ui.chip(preview.duplicate_rows|length ~ " already imported", "neutral") }}
+      {{ ui.chip((preview.issues|length ~ " problem" ~ ("" if preview.issues|length == 1 else "s")) if blocking else "No problems", "error" if blocking else "income") }}
+    </div>
+  </div>
+
+  {% for issue in preview.issues %}{{ ui.banner("error", "Check failed" if loop.first and preview.chain else "Cannot import", issue) }}{% endfor %}
+  {% for w in preview.warnings %}{{ ui.banner("warning", "Note", w) }}{% endfor %}
+
+  {% if rows %}
+  <div class="rounded border border-light-outline-variant dark:border-dark-outline-variant overflow-x-auto">
+    <table class="w-full text-left">
+      <thead class="bg-light-surface-container-low dark:bg-dark-surface-container">
+        <tr>
+          <th class="{{ ui.th }}">Date</th>
+          <th class="{{ ui.th }}">Raw narration</th>
+          <th class="{{ ui.th }} text-right">Amount</th>
+          <th class="{{ ui.th }} text-right">Expected balance</th>
+          <th class="{{ ui.th }} text-right">Statement balance</th>
+          <th class="{{ ui.th }}"><span class="sr-only">Check</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for txn, check in rows[:200] %}
+        <tr class="border-t border-light-outline-variant dark:border-dark-outline-variant {% if check and check.matches == false %}bg-light-error-container/50 dark:bg-dark-error-container/40{% endif %}">
+          <td class="px-3 py-2.5 font-body text-body-md tabular-nums whitespace-nowrap">{{ txn.date.isoformat()|dmy }}</td>
+          <td class="px-3 py-2.5 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant break-all">{{ txn.description or "(no description)" }}</td>
+          <td class="px-3 py-2.5 font-body text-body-md text-right whitespace-nowrap">{{ ui.money(txn.amount_paise) }}</td>
+          <td class="px-3 py-2.5 font-body text-body-md text-right whitespace-nowrap">{{ ui.plain_money(check.expected_paise if check else none) }}</td>
+          <td class="px-3 py-2.5 font-body text-body-md text-right whitespace-nowrap">{{ ui.plain_money(check.actual_paise if check else none) }}</td>
+          <td class="px-3 py-2.5 whitespace-nowrap">
+            {% if check and check.matches == true %}<span class="text-light-income dark:text-dark-income" title="Balance matches">{{ ui.icon("check_circle", 18) }}</span><span class="sr-only">Balance matches</span>
+            {% elif check and check.matches == false %}<span class="text-light-error dark:text-dark-error" title="Balance does not match">{{ ui.icon("error", 18) }}</span><span class="sr-only">Balance does not match</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if rows|length > 200 %}<p class="{{ ui.hint }}">Showing the first 200 of {{ rows|length }} new rows. All of them are checked and imported.</p>{% endif %}
+  {% endif %}
+
+  <form method="post" action="/import/commit" class="flex items-center justify-between gap-3 flex-wrap">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <a href="/import" class="{{ ui.btn_secondary }}">Choose a different file</a>
+    <div class="flex items-center gap-3">
+      {% if blocking and preview.new_rows %}
+      <button type="submit" name="allow_issues" value="1" class="{{ ui.btn_secondary }}">Import anyway</button>
+      {% endif %}
+      <button type="submit" class="{{ ui.btn_primary }}" {% if blocking or not preview.new_rows %}disabled{% endif %}>Confirm import</button>
+    </div>
+  </form>
+</section>
+
+{# ============================== STEP 3: summary ============================== #}
+{% elif step == 3 %}
+<section class="{{ ui.card }} p-6 flex flex-col gap-5">
+  <div class="flex items-start gap-3">
+    <span class="text-light-income dark:text-dark-income mt-0.5">{{ ui.icon("check_circle", 24) }}</span>
+    <div class="flex flex-col gap-1">
+      <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">{{ preview.new_rows|length }} transactions imported into {{ account.name }}</h2>
+      <p class="{{ ui.hint }}">{{ preview.duplicate_rows|length }} rows were already imported and skipped. Batch {{ batch_id }} · <span class="font-mono text-mono-sm">{{ file_name }}</span>.</p>
+      {% if forced %}<p class="font-body text-body-sm text-light-warning dark:text-dark-warning">Imported with {{ preview.issues|length }} unresolved problem{{ "" if preview.issues|length == 1 else "s" }}. Check this account's balance on the Accounts page.</p>{% endif %}
+      <a href="/transactions" class="font-label text-label-lg text-light-primary dark:text-dark-primary hover:underline pt-1">Review the {{ preview.new_rows|length }} new transactions →</a>
+    </div>
+  </div>
+  <form method="post" action="/import/undo/{{ batch_id }}" class="flex">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="{{ ui.btn_danger }}">{{ ui.icon("undo", 18) }}Undo this import</button>
+  </form>
+</section>
+{% endif %}
+
+{# ============================== history ============================== #}
+<section class="{{ ui.card }} p-5 flex flex-col gap-3">
+  <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Import history</h2>
+  {% if not history %}
+    <p class="{{ ui.hint }}">No imports yet.</p>
+  {% else %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left">
+      <thead>
+        <tr>
+          <th class="{{ ui.th }}">Imported on</th><th class="{{ ui.th }}">File</th><th class="{{ ui.th }}">Account</th>
+          <th class="{{ ui.th }}">Period</th><th class="{{ ui.th }} text-right">New rows</th><th class="{{ ui.th }}">Status</th><th class="{{ ui.th }}"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in history %}
+        <tr class="border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <td class="px-3 py-2.5 font-body text-body-md tabular-nums whitespace-nowrap">{{ b.created_at[:10]|dmy }}</td>
+          <td class="px-3 py-2.5 font-mono text-mono-sm break-all">{{ b.file_name or "" }}</td>
+          <td class="px-3 py-2.5 font-body text-body-md">{{ b.account_name }}</td>
+          <td class="px-3 py-2.5 font-body text-body-sm tabular-nums whitespace-nowrap">{{ b.period_start|dmy }} to {{ b.period_end|dmy }}</td>
+          <td class="px-3 py-2.5 font-body text-body-md tabular-nums text-right">{{ b.row_count }}</td>
+          <td class="px-3 py-2.5">{{ ui.chip("Committed" if b.status == "committed" else "Undone", "income" if b.status == "committed" else "neutral") }}</td>
+          <td class="px-3 py-2.5 text-right">
+            {% if b.can_undo %}
+            <form method="post" action="/import/undo/{{ b.id }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button type="submit" class="font-label text-label-lg text-light-error dark:text-dark-error hover:underline">Undo</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="{{ ui.hint }}">Only the latest import of an account can be undone, because later imports build on it.</p>
+  {% endif %}
+</section>
+{% endblock %}

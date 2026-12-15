@@ -1,0 +1,7 @@
+{
+  "name": "finance-tracker-ui",
+  "private": true,
+  "description": "Builds tracker/web/static/app.css. Only needed when you change templates or design tokens; the built CSS is committed.",
+  "scripts": { "build": "cd .. && tailwindcss -c ui/tailwind.config.js -i ui/input.css -o tracker/web/static/app.css --minify" },
+  "devDependencies": { "tailwindcss": "^3.4.0", "@tailwindcss/forms": "^0.5.7", "@tailwindcss/container-queries": "^0.1.1" }
+}

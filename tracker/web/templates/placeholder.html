@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">{{ title }}</h1>
+<section class="{{ ui.card }} p-10 flex flex-col items-center text-center gap-3">
+  <span class="text-light-primary dark:text-dark-primary">{{ ui.icon(icon, 32) }}</span>
+  <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">This screen is not built yet</p>
+  <p class="{{ ui.hint }} max-w-md">Accounts and Import come first, because everything else needs imported transactions. See the build order in the master document.</p>
+  <a href="/import" class="{{ ui.btn_secondary }} mt-2">Go to Import</a>
+</section>
+{% endblock %}

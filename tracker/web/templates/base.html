@@ -1,0 +1,76 @@
+{% import "_ui.html" as ui %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}Ledger{% endblock %}</title>
+  <script>
+    /* Apply the saved theme before first paint. Storage can be unavailable, so never let it throw. */
+    try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="bg-light-background text-light-on-background dark:bg-dark-background dark:text-dark-on-background font-body antialiased">
+{% set nav = [
+  ("dashboard", "/dashboard", "dashboard", "Dashboard", false),
+  ("transactions", "/transactions", "receipt_long", "Transactions", false),
+  ("review", "/review", "rate_review", "Review queue", false),
+  ("import", "/import", "upload_file", "Import", true),
+  ("people", "/people", "group", "People", false),
+  ("tags", "/tags", "label", "Tags and rules", false),
+  ("accounts", "/accounts", "account_balance", "Accounts", true),
+  ("settings", "/settings", "settings", "Settings", false),
+] %}
+<div class="min-h-screen flex">
+  <aside id="app-sidebar" class="w-60 shrink-0 sticky top-0 h-screen border-r border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low flex flex-col justify-between">
+    <div>
+      <div class="h-14 px-4 flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <a href="/import" aria-label="Home" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-primary dark:text-dark-primary hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M2 10.5C4.5 7.5 7.5 7.5 10 10.5C12.5 13.5 15.5 13.5 18 10.5C19.5 8.7 20.8 8.3 22 8.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M2 15.5C4.5 12.5 7.5 12.5 10 15.5C12.5 18.5 15.5 18.5 18 15.5C19.5 13.7 20.8 13.3 22 13.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </a>
+        <button id="sidebar-collapse-btn" type="button" aria-label="Collapse sidebar" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high">
+          {{ ui.icon("left_panel_close", 18) }}
+        </button>
+      </div>
+      <nav aria-label="Primary" class="p-3 flex flex-col gap-1">
+        {% for key, href, icon, text, built in nav %}
+        {% set active = path.startswith(href) %}
+        <a href="{{ href }}" {% if active %}aria-current="page"{% endif %}
+           class="flex items-center gap-3 px-3 py-2 rounded font-label text-label-lg {% if active %}bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container{% else %}text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container{% endif %}">
+          {{ ui.icon(icon, 20) }}
+          <span class="nav-label flex-1">{{ text }}</span>
+          {% if not built %}<span class="nav-label font-label text-label-sm opacity-60">soon</span>{% endif %}
+        </a>
+        {% endfor %}
+      </nav>
+    </div>
+    <div class="p-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <button id="theme-toggle-btn" type="button" class="w-full flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container font-label text-label-lg">
+        {{ ui.icon("dark_mode", 20) }}
+        <span class="nav-label" id="theme-toggle-label">Dark mode</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="sticky top-0 z-20 h-14 px-6 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
+        {{ ui.icon("lock", 16) }}<span>Stored on this device</span>
+      </div>
+      <button id="hide-amounts-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+        {{ ui.icon("visibility_off", 16) }}<span id="hide-amounts-label">Hide amounts</span>
+      </button>
+    </header>
+    <main class="flex-1 p-6 flex flex-col gap-6 max-w-[1200px] w-full mx-auto">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+</body>
+</html>

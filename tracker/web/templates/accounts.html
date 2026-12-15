@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+{% set parser_labels = {"KOTAK": "Kotak (PDF)", "RBL": "RBL (PDF)", "BOB": "Bank of Baroda (CSV only)"} %}
+
+<div class="flex items-center justify-between gap-4 flex-wrap">
+  <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Accounts</h1>
+  <a href="#add-account" class="{{ ui.btn_primary }}">{{ ui.icon("add", 18) }}Add account</a>
+</div>
+
+{% if added %}{{ ui.banner("success", "Account added") }}{% endif %}
+{% if error %}{{ ui.banner("error", "The account was not added", error) }}{% endif %}
+
+<section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" aria-label="Your accounts">
+  {% for a in accounts %}
+  <article class="{{ ui.card }} p-5 flex flex-col gap-3 {% if a.status == 'memo' %}opacity-80{% endif %}">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">{{ a.name }}</h2>
+        <p class="{{ ui.hint }}">{{ {"bank": "Bank account", "credit_card": "Credit card", "wallet": "Wallet", "cash": "Cash", "memo": "Memo"}[a.type] }}{% if a.institution %} · {{ a.institution }}{% endif %}</p>
+      </div>
+      {% if a.password_protected %}<span class="text-light-on-surface-variant dark:text-dark-on-surface-variant" title="Password protected statements">{{ ui.icon("lock", 18) }}<span class="sr-only">Password protected statements</span></span>{% endif %}
+    </div>
+
+    {% if a.status == 'memo' %}
+      <p class="{{ ui.hint }}">For entries with no bank movement, such as a friend paying for you. Not part of any balance.</p>
+    {% else %}
+      <div>
+        <p class="{{ ui.hint }}">Balance after last import</p>
+        <p class="font-display text-display-md text-light-on-surface dark:text-dark-on-surface">{{ ui.plain_money(a.closing_balance_paise) }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        {% if a.status == 'ok' %}{{ ui.chip("Reconciled", "income") }}
+        {% elif a.status == 'mismatch' %}{{ ui.chip("Mismatch " ~ ((a.diff if a.diff > 0 else -a.diff)|inr), "error") }}
+        {% elif a.status == 'empty' %}{{ ui.chip("No transactions yet", "neutral") }}
+        {% elif a.status == 'no_opening' %}{{ ui.chip("Opening balance not set", "warning") }}
+        {% else %}{{ ui.chip("No running balance", "neutral") }}{% endif %}
+        {% if a.parser_key %}{{ ui.chip(parser_labels.get(a.parser_key, a.parser_key), "primary") }}{% else %}{{ ui.chip("No statement format", "warning") }}{% endif %}
+      </div>
+      <dl class="grid grid-cols-2 gap-2 {{ ui.hint }}">
+        <div><dt>Last imported</dt><dd class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ a.last_txn_date|dmy }}</dd></div>
+        <div><dt>Transactions</dt><dd class="font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface">{{ a.txn_count }}</dd></div>
+        {% if a.linked_name %}<div class="col-span-2"><dt>Linked to</dt><dd class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{{ a.linked_name }}</dd></div>{% endif %}
+      </dl>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+
+<section id="add-account" class="{{ ui.card }} p-6 flex flex-col gap-5">
+  <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Add account</h2>
+  <form method="post" action="/accounts" class="flex flex-col gap-5">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="flex flex-col gap-1.5">
+        <label for="account-name" class="{{ ui.label }}">Name</label>
+        <input id="account-name" name="name" required maxlength="60" placeholder="For example: Kotak Savings" class="{{ ui.input }}">
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="account-type" class="{{ ui.label }}">Type</label>
+        <select id="account-type" name="type" class="{{ ui.input }}">
+          {% for value, text in account_types %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="account-institution" class="{{ ui.label }}">Institution (optional)</label>
+        <input id="account-institution" name="institution" maxlength="60" placeholder="For example: Kotak Mahindra Bank" class="{{ ui.input }}">
+        <span class="{{ ui.hint }}">The name only. Do not enter an account number.</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="account-parser" class="{{ ui.label }}">Statement format</label>
+        <select id="account-parser" name="parser" class="{{ ui.input }}">
+          <option value="">None yet</option>
+          {% for key in parsers %}<option value="{{ key }}">{{ parser_labels.get(key, key) }}</option>{% endfor %}
+        </select>
+        <span class="{{ ui.hint }}">Amazon ICICI card and Bank of Baroda PDF statements are not supported yet.</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="account-opening" class="{{ ui.label }}">Opening balance (₹)</label>
+        <input id="account-opening" name="opening" inputmode="decimal" placeholder="For example: 12345.67" class="{{ ui.input }}">
+        <span class="{{ ui.hint }}">The balance just before the first transaction of the first statement you will import. It lets the import catch a gap before that statement.</span>
+      </div>
+      <div id="linked-wrap" hidden class="flex flex-col gap-1.5">
+        <label for="account-linked" class="{{ ui.label }}">Pays its bill from</label>
+        <select id="account-linked" name="linked_bank" class="{{ ui.input }}">
+          <option value="">Choose a bank account</option>
+          {% for b in banks %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+        </select>
+        <span class="{{ ui.hint }}">So the bill payment is a transfer and the purchases are the spending.</span>
+      </div>
+    </div>
+    <label class="inline-flex items-start gap-3">
+      <input type="checkbox" name="password_protected" value="1" class="mt-0.5 rounded border-light-outline text-light-primary focus:ring-light-primary">
+      <span><span class="{{ ui.label }}">Statements are password protected</span><br><span class="{{ ui.hint }}">Only a flag is saved. You are asked for the password at each import, and it is never stored.</span></span>
+    </label>
+    <div class="flex justify-end"><button type="submit" class="{{ ui.btn_primary }}">Add account</button></div>
+  </form>
+</section>
+{% endblock %}
