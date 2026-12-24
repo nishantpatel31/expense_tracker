@@ -207,7 +207,7 @@ Rule: don't start a tier until the previous one works with real data.
 
 ## 12. Tech and repository
 
-- Local-first: SQLite database on my machine. A local web app on top. Proposed stack in section 13.1.
+- Local-first: data stays on my device, in the browser's own storage. A static web app. Stack in section 13.1.
 - GitHub hygiene: data folder and statements in `.gitignore`, fake sample statements for demos, parsers as plugins so others can add their own bank without touching data.
 - No real account numbers, names or statements in commits, tests or screenshots.
 
@@ -215,11 +215,12 @@ Rule: don't start a tier until the previous one works with real data.
 
 Each item below is a proposed decision based on what we discussed. Status is **Proposed** until reviewed. Change anything you disagree with.
 
-### 13.1 Stack (Proposed, assumption)
-- Python with `pdfplumber` for PDF parsing, SQLite for storage, FastAPI for a local API, and a simple local web UI on top.
-- Reason: PDF statement parsing has the strongest tooling in Python, SQLite keeps data on my machine, and everything runs locally with no hosting.
-- **Assumption:** my existing parsers can be ported or wrapped. If they are in another language, I will keep them behind the parser interface (section 10) rather than rewrite them first.
-- Also confirm: the web UI is a local app (opened in the browser from my machine), not a hosted site.
+### 13.1 Stack (Decided 24 Dec 2026: browser-only)
+- A static web app: plain JavaScript modules, no build step, no server code. Data is stored in the browser's own database (IndexedDB) on the device. PDFs are read in the browser with PDF.js (vendored, nothing loaded from the internet).
+- Reasons: (1) the same code runs on a PC, a Mac and an iPhone home screen, so moving to Apple later needs no rewrite; (2) no compiled Python libraries, which a managed Windows machine can block (this happened: Application Control refused numpy); (3) the page is locked down with a Content Security Policy so it cannot make outside requests.
+- Rules unchanged: money in whole paise, raw transaction fields never edited, statements never sent anywhere, PDF passwords never stored.
+- The earlier Python version (SQLite + FastAPI) is kept in `python-reference/` as the working specification and test source for the parsers and the balance check. It is not the app.
+- Trade-offs accepted: parsers were rewritten in JavaScript; browser storage can be cleared by the browser, so regular backups matter (restore from a backup file is not built yet); moving data between devices is by exported file.
 
 ### 13.2 EMI (Proposed)
 - **Purchase converted to EMI** (phone on card EMI): the full purchase is an Expense on the purchase date. Monthly instalments are Transfers (they repay the card or loan), so the purchase is not counted twice.

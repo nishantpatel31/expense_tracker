@@ -6,11 +6,15 @@ data/
 statements/
 *.pdf
 # only fake, generated sample statements may be committed
-!tests/fixtures/*.pdf
+!webapp/tests/fixtures/*.pdf
+!python-reference/tests/fixtures/*.pdf
 
 # Secrets
 .env
 *.key
+
+# Node (test-only dependencies)
+node_modules/
 
 # Python
 __pycache__/

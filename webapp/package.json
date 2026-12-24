@@ -1,0 +1,8 @@
+{
+  "name": "finance-tracker-web",
+  "private": true,
+  "type": "module",
+  "description": "Browser-only finance tracker. No build step and no server code: serve this folder with any static file server. Dev dependencies are only for the test suite.",
+  "scripts": { "test": "node --test tests/*.test.js" },
+  "devDependencies": { "fake-indexeddb": "^6.0.0", "pdfjs-dist": "^4.10.38" }
+}

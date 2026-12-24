@@ -161,6 +161,6 @@ const config = {
   },
 };
 
-config.content = ['./tracker/web/templates/**/*.html', './tracker/web/static/**/*.js'];
+config.content = ['./webapp/index.html', './webapp/js/**/*.js'];
 config.plugins = [require('@tailwindcss/forms'), require('@tailwindcss/container-queries')];
 module.exports = config;
