@@ -4,9 +4,11 @@ import { bindShell, applyPrefs, shell } from './shell.js';
 import { accountsView } from './ui/accounts.js';
 import { importView, resetImportFlow } from './ui/import.js';
 import { placeholderView } from './ui/placeholder.js';
+import { transactionsView, reviewView, closeDrawers } from './ui/transactions.js';
+import { tagsView } from './ui/tags.js';
 import * as ui from './ui.js';
 
-const VIEWS = { import: importView, accounts: accountsView };
+const VIEWS = { import: importView, accounts: accountsView, transactions: transactionsView, review: reviewView, tags: tagsView };
 const root = document.getElementById('app');
 let store = null;
 let drawing = Promise.resolve();
@@ -17,6 +19,7 @@ const routeKey = () => (location.hash.replace(/^#\/?/, '').split('?')[0] || 'imp
 async function draw() {
   const key = routeKey();
   if (key === 'import' && lastKey !== null && lastKey !== 'import') resetImportFlow();   // arriving from another page starts a fresh import
+  if (lastKey !== null && lastKey !== key) closeDrawers();
   lastKey = key;
   try {
     const view = await (VIEWS[key] ?? placeholderView)({ store, key, rerender: () => { drawing = drawing.then(draw); } });

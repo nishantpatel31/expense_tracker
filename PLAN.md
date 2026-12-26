@@ -241,6 +241,7 @@ Each item below is a proposed decision based on what we discussed. Status is **P
 - Default is **Self**, except where a rule says otherwise.
 - Built-in starting rules: Groceries and Household categories default to **Family**. Everything else defaults to Self.
 - Beneficiary can be changed per line. The default only saves clicks and never locks the value.
+- Built (25 Dec 2026): the default applies to **Groceries** only, because "Household" is not a category in the Expense tree in 4.2 (it is a beneficiary). Add a Household category, or drop it from this rule, when reviewing.
 
 ### 13.6 Income tagging (Proposed)
 - Income is categorised (Salary, Interest, ROI and dividends, Cashback, Side income) and **tags are optional**, with no beneficiary.

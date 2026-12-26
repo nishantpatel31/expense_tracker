@@ -3,8 +3,11 @@
 A personal, local-first finance tracker that shows where every rupee goes. Your data stays in your own
 browser on your own device. Design and decisions: [PLAN.md](PLAN.md).
 
-**Status:** Tier 1, early. Working today: **Accounts** and **Import** (bank statements with a balance
-check, preview and undo). The other screens in the sidebar are marked "soon".
+**Status:** Tier 1, early. Working today: **Accounts**, **Import** (bank statements with a balance
+check, preview and undo), **Transactions** and the **Review queue** (mark each transaction with Flow,
+Category, Beneficiary and Tags, showing only the fields that apply), and **Tags** (groups and tags).
+The other screens in the sidebar are marked "soon". Not built yet: rules, splits, people and claims,
+transfer pairing, the dashboard.
 
 ## Run it
 
@@ -23,8 +26,12 @@ as a file.
 2. **Import**: choose the account, drop the PDF or CSV, enter the password if the file has one, then check
    the preview. Confirm stays disabled while the balance check finds a problem.
 3. Wrong import? **Undo this import** (the latest import of an account only).
-4. **Backup**: Accounts page, "Download backup". Browsers can clear site data, so do this regularly.
-   Restoring from a backup file is not built yet.
+4. **Marking**: Transactions page, click a row, choose what happened to the money, then fill in the fields
+   shown. "Mark reviewed" takes it off the Review queue.
+5. **Backup and restore**: Accounts page, "Download backup" and "Restore from backup". Browsers can clear
+   site data, so back up regularly. A restore replaces everything on this device and is checked before
+   anything is changed; a file that fails the check leaves your data untouched.
+6. **Opening balance** can be changed on an account until its first transaction is imported.
 
 ## Privacy
 
@@ -55,7 +62,7 @@ statement. Scanned (image-only) PDFs need OCR, which is not built.
 ```
 cd webapp
 npm install      # test-only dependencies (fake-indexeddb, pdfjs-dist for Node); the app needs none
-npm test         # 46 tests: money, dates, balance chain, import/undo, storage, parsers, passwords
+npm test         # 77 tests: money, dates, balance chain, import/undo, storage, parsers, passwords, marking rules, backup
 ```
 
 `webapp/tests/make_fixtures.py` regenerates the made-up statement PDFs (needs `reportlab` and `pypdf`).

@@ -2,6 +2,7 @@ import { html } from '../html.js';
 import { ACCOUNT_TYPES, StoreError } from '../store.js';
 import { PARSERS, parserKeys } from '../parsers/index.js';
 import { formatINR, rupeesToPaise } from '../money.js';
+import { MAX_BACKUP_BYTES } from '../backup.js';
 import { formatDate } from '../dates.js';
 import * as ui from './../ui.js';
 
@@ -43,7 +44,13 @@ function accountCard(a) {
         <div><dt>Last imported</dt><dd class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">${formatDate(a.lastTxnDate)}</dd></div>
         <div><dt>Transactions</dt><dd class="font-label text-label-lg tabular-nums text-light-on-surface dark:text-dark-on-surface">${a.txnCount}</dd></div>
         ${a.linkedName ? html`<div class="col-span-2"><dt>Linked to</dt><dd class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">${a.linkedName}</dd></div>` : ''}
-      </dl>`}
+        <div class="col-span-2"><dt>Opening balance</dt><dd class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">${a.openingBalancePaise != null ? formatINR(a.openingBalancePaise) : 'not set'}</dd></div>
+      </dl>
+      ${a.txnCount === 0 ? html`<details class="${ui.hint}"><summary class="cursor-pointer font-label text-label-lg text-light-primary dark:text-dark-primary">Change opening balance</summary>
+        <form data-opening="${a.id}" class="flex gap-2 pt-2" novalidate>
+          <input name="opening" inputmode="decimal" placeholder="For example: 12345.67" aria-label="Opening balance for ${a.name}" class="${ui.input}">
+          <button type="submit" class="${ui.btnSecondary}">Save</button></form>
+        <span>Leave it empty to clear. It can only be changed before the first import.</span></details>` : ''}`}
   </article>`;
 }
 
@@ -111,8 +118,13 @@ ${shown ? ui.banner(shown.kind, shown.title, shown.text) : ''}
 
 <section class="${ui.card} p-6 flex flex-col gap-3">
   <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Backup</h2>
-  <p class="${ui.hint}">Your data lives only in this browser on this device. Download a backup file now and then. It contains all your transactions, so keep it somewhere private. Restoring from a backup file is not built yet.</p>
-  <div><button id="backup-btn" type="button" class="${ui.btnSecondary}">${ui.icon('download', 18)}Download backup</button></div>
+  <p class="${ui.hint}">Your data lives only in this browser on this device. Download a backup file now and then. It contains all your transactions, so keep it somewhere private.</p>
+  <div class="flex flex-wrap gap-3 items-center">
+    <button id="backup-btn" type="button" class="${ui.btnSecondary}">${ui.icon('download', 18)}Download backup</button>
+    <label class="${ui.btnSecondary} cursor-pointer">${ui.icon('upload_file', 18)}Restore from backup
+      <input id="restore-file" type="file" accept=".json,application/json" class="sr-only"></label>
+  </div>
+  <p class="${ui.hint}">Restoring replaces everything currently in this browser with the file's contents. A file that fails any check is refused and nothing changes.</p>
 </section>`;
 
   const bind = (root) => {
@@ -146,6 +158,39 @@ ${shown ? ui.banner(shown.kind, shown.title, shown.text) : ''}
         if (err instanceof StoreError) showError(err.message);
         else { console.error(err); showError('Something went wrong. Nothing was saved.'); }
       }
+    });
+
+    root.querySelectorAll('[data-opening]').forEach((form) => form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = String(form.elements.opening.value).trim();
+      const value = rupeesToPaise(text);
+      try {
+        if (text && value === null) throw new StoreError('The opening balance is not a number. Use digits and an optional decimal point.');
+        await store.setOpeningBalance(Number(form.dataset.opening), value);
+        flash = { kind: 'success', title: 'Opening balance saved' };
+      } catch (err) {
+        if (!(err instanceof StoreError)) console.error(err);
+        flash = { kind: 'error', title: err instanceof StoreError ? err.message : 'Something went wrong. Nothing was changed.' };
+      }
+      rerender();
+    }));
+
+    root.querySelector('#restore-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        if (file.size > MAX_BACKUP_BYTES) throw new StoreError('That file is too large to be a backup of this app.');
+        let data;
+        try { data = JSON.parse(await file.text()); } catch { throw new StoreError("This file isn't a backup: it can't be read as JSON. Nothing was changed."); }
+        if (!window.confirm(`Replace everything in this browser with the contents of "${file.name}"?\n\nYour current accounts, transactions and markings will be removed. Download a backup first if you want to keep them.`)) return;
+        const counts = await store.restoreAll(data);
+        flash = { kind: 'success', title: 'Backup restored', text: `${Math.max(counts.accounts - 1, 0)} accounts, ${counts.transactions} transactions, ${counts.allocations} markings.` };
+      } catch (err) {
+        if (!(err instanceof StoreError)) console.error(err);
+        flash = { kind: 'error', title: err instanceof StoreError ? err.message : 'Something went wrong. Nothing was changed.' };
+      }
+      rerender();
     });
 
     root.querySelector('#backup-btn').addEventListener('click', async () => {

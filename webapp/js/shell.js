@@ -4,11 +4,11 @@ import { icon } from './ui.js';
 
 export const NAV = [
   ['dashboard', 'dashboard', 'Dashboard', false],
-  ['transactions', 'receipt_long', 'Transactions', false],
-  ['review', 'rate_review', 'Review queue', false],
+  ['transactions', 'receipt_long', 'Transactions', true],
+  ['review', 'rate_review', 'Review queue', true],
   ['import', 'upload_file', 'Import', true],
   ['people', 'group', 'People', false],
-  ['tags', 'label', 'Tags and rules', false],
+  ['tags', 'label', 'Tags', true],
   ['accounts', 'account_balance', 'Accounts', true],
   ['settings', 'settings', 'Settings', false],
 ];
